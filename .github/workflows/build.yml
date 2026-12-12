@@ -43,12 +43,13 @@ jobs:
             https://github.com/MiSTer-devel/Linux-Kernel_MiSTer.git linux-mister
           git -C linux-mister log -1 --format='%H %cd %s' | tee kernel_commit.txt
 
-      - name: Build kernel (for Module.symvers)
+      - name: Prepare kernel tree
         working-directory: linux-mister
         run: |
           make MiSTer_defconfig
-          # LOCALVERSION= (set but empty) stops setlocalversion appending "+"
-          make -j"$(nproc)" LOCALVERSION= zImage modules
+          # MiSTer_defconfig has CONFIG_MODVERSIONS off, so no full build / Module.symvers is
+          # needed. LOCALVERSION= (set but empty) stops setlocalversion appending "+".
+          make -j"$(nproc)" LOCALVERSION= modules_prepare
           make -s LOCALVERSION= kernelrelease | tee ../kernel_release.txt
 
       - name: Clone and build rtl8188fu
@@ -56,8 +57,9 @@ jobs:
           git clone https://github.com/kelebek333/rtl8188fu.git
           git -C rtl8188fu checkout "$DRIVER_REF"
           git -C rtl8188fu log -1 --format='%H %cd %s' | tee driver_commit.txt
+          # Without Module.symvers modpost can't resolve kernel symbols; warn instead of fail
           make -C rtl8188fu -j"$(nproc)" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" \
-            KSRC="$GITHUB_WORKSPACE/linux-mister" modules
+            KSRC="$GITHUB_WORKSPACE/linux-mister" KBUILD_MODPOST_WARN=1 modules
           ${CROSS_COMPILE}strip --strip-debug rtl8188fu/8188fu.ko
 
       - name: Verify and collect
