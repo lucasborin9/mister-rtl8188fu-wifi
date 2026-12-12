@@ -1,0 +1,78 @@
+name: Build rtl8188fu for MiSTer
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_branch:
+        description: MiSTer kernel branch
+        default: MiSTer-v6.18
+      driver_ref:
+        description: kelebek333/rtl8188fu ref
+        default: master
+  push:
+    branches: [main]
+
+env:
+  KERNEL_BRANCH: ${{ inputs.kernel_branch || 'MiSTer-v6.18' }}
+  DRIVER_REF: ${{ inputs.driver_ref || 'master' }}
+  # Same toolchain the MiSTer kernel defconfig was generated with (CONFIG_CC_VERSION_TEXT)
+  TOOLCHAIN_URL: https://developer.arm.com/-/media/Files/downloads/gnu-a/10.2-2020.11/binrel/gcc-arm-10.2-2020.11-x86_64-arm-none-linux-gnueabihf.tar.xz
+  CROSS_COMPILE: arm-none-linux-gnueabihf-
+  ARCH: arm
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git bc bison flex libssl-dev libelf-dev \
+            libncurses-dev libgmp-dev libmpc-dev kmod xz-utils file
+
+      - name: Install Arm GNU toolchain 10.2-2020.11
+        run: |
+          mkdir -p "$HOME/toolchain"
+          curl -fsSL "$TOOLCHAIN_URL" | tar -xJ -C "$HOME/toolchain" --strip-components=1
+          echo "$HOME/toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Clone MiSTer kernel
+        run: |
+          ${CROSS_COMPILE}gcc --version | head -1
+          git clone --depth 1 --branch "$KERNEL_BRANCH" \
+            https://github.com/MiSTer-devel/Linux-Kernel_MiSTer.git linux-mister
+          git -C linux-mister log -1 --format='%H %cd %s' | tee kernel_commit.txt
+
+      - name: Build kernel (for Module.symvers)
+        working-directory: linux-mister
+        run: |
+          make MiSTer_defconfig
+          # LOCALVERSION= (set but empty) stops setlocalversion appending "+"
+          make -j"$(nproc)" LOCALVERSION= zImage modules
+          make -s LOCALVERSION= kernelrelease | tee ../kernel_release.txt
+
+      - name: Clone and build rtl8188fu
+        run: |
+          git clone https://github.com/kelebek333/rtl8188fu.git
+          git -C rtl8188fu checkout "$DRIVER_REF"
+          git -C rtl8188fu log -1 --format='%H %cd %s' | tee driver_commit.txt
+          make -C rtl8188fu -j"$(nproc)" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" \
+            KSRC="$GITHUB_WORKSPACE/linux-mister" modules
+          ${CROSS_COMPILE}strip --strip-debug rtl8188fu/8188fu.ko
+
+      - name: Verify and collect
+        run: |
+          mkdir -p out
+          cp rtl8188fu/8188fu.ko rtl8188fu/firmware/rtl8188fufw.bin out/
+          cp kernel_release.txt kernel_commit.txt driver_commit.txt out/
+          file out/8188fu.ko
+          modinfo out/8188fu.ko | tee out/modinfo.txt
+          grep -q "^vermagic: *$(cat kernel_release.txt) " out/modinfo.txt
+          grep -qi 'v0BDApF179' out/modinfo.txt
+          (cd out && sha256sum 8188fu.ko rtl8188fufw.bin > SHA256SUMS)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl8188fu-mister-${{ env.KERNEL_BRANCH }}
+          path: out/
