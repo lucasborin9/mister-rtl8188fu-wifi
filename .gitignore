@@ -1,0 +1,4 @@
+# Build output (published as release assets, not committed)
+sdcard/linux/wifi-driver/*
+!sdcard/linux/wifi-driver/load.sh
+dist/
