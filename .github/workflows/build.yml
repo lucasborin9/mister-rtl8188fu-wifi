@@ -60,18 +60,18 @@ jobs:
           # Without Module.symvers modpost can't resolve kernel symbols; warn instead of fail
           make -C rtl8188fu -j"$(nproc)" ARCH=arm CROSS_COMPILE="$CROSS_COMPILE" \
             KSRC="$GITHUB_WORKSPACE/linux-mister" KBUILD_MODPOST_WARN=1 modules
-          ${CROSS_COMPILE}strip --strip-debug rtl8188fu/8188fu.ko
+          ${CROSS_COMPILE}strip --strip-debug rtl8188fu/rtl8188fu.ko
 
       - name: Verify and collect
         run: |
           mkdir -p out
-          cp rtl8188fu/8188fu.ko rtl8188fu/firmware/rtl8188fufw.bin out/
+          cp rtl8188fu/rtl8188fu.ko rtl8188fu/firmware/rtl8188fufw.bin out/
           cp kernel_release.txt kernel_commit.txt driver_commit.txt out/
-          file out/8188fu.ko
-          modinfo out/8188fu.ko | tee out/modinfo.txt
+          file out/rtl8188fu.ko
+          modinfo out/rtl8188fu.ko | tee out/modinfo.txt
           grep -q "^vermagic: *$(cat kernel_release.txt) " out/modinfo.txt
           grep -qi 'v0BDApF179' out/modinfo.txt
-          (cd out && sha256sum 8188fu.ko rtl8188fufw.bin > SHA256SUMS)
+          (cd out && sha256sum rtl8188fu.ko rtl8188fufw.bin > SHA256SUMS)
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
