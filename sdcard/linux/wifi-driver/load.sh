@@ -14,6 +14,12 @@ rmmod rtl8xxxu 2>/dev/null
 
 # Wireless stack dependency, then the Realtek driver
 modprobe cfg80211
-grep -q '^rtl8188fu ' /proc/modules || insmod "$DIR/rtl8188fu.ko"
+if ! grep -q '^rtl8188fu ' /proc/modules && ! insmod "$DIR/rtl8188fu.ko"; then
+  # Usually a kernel version mismatch after a MiSTer update (see dmesg).
+  # Fall back to the built-in driver so the dongle isn't left without one.
+  echo "rtl8188fu: insmod failed, falling back to rtl8xxxu" > /dev/kmsg
+  rm -f /etc/modprobe.d/rtl8188fu.conf
+  modprobe rtl8xxxu
+fi
 
 exit 0

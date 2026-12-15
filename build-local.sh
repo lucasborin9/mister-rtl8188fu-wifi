@@ -1,12 +1,13 @@
 #!/bin/bash
 # Cross-compile kelebek333/rtl8188fu (rtl8188fu.ko) for the MiSTer FPGA kernel inside WSL.
-# Usage (from WSL):   ./build-local.sh [kernel_branch] [driver_ref]
+# Usage (from WSL):   ./build-local.sh [kernel_branch] [driver_ref] [localversion, default -MiSTer]
 # Work happens in ~/mister-wifi-build (Linux filesystem); results are copied to
 # ./sdcard/linux/wifi-driver next to this script.
 set -euo pipefail
 
 KERNEL_BRANCH="${1:-MiSTer-v6.18}"
 DRIVER_REF="${2:-master}"
+LOCALVER="${3--MiSTer}"   # 3rd arg overrides; pass "" for none
 WORK="$HOME/mister-wifi-build"
 OUT="$(cd "$(dirname "$0")" && pwd)/sdcard/linux/wifi-driver"
 # Same toolchain the MiSTer kernel defconfig was generated with (CONFIG_CC_VERSION_TEXT)
@@ -41,9 +42,10 @@ fi
 echo "== Preparing kernel tree"
 make -C linux-mister MiSTer_defconfig
 # MiSTer_defconfig has CONFIG_MODVERSIONS off, so no full kernel build is needed.
-# LOCALVERSION= (set but empty) stops setlocalversion appending "+".
-make -C linux-mister -j"$JOBS" LOCALVERSION= modules_prepare
-KREL="$(make -s -C linux-mister LOCALVERSION= kernelrelease)"
+# Official MiSTer kernels report "<version>-MiSTer" (uname -r); vermagic must match exactly.
+# Setting LOCALVERSION also stops setlocalversion appending "+".
+make -C linux-mister -j"$JOBS" LOCALVERSION="$LOCALVER" modules_prepare
+KREL="$(make -s -C linux-mister LOCALVERSION="$LOCALVER" kernelrelease)"
 echo "Kernel release: $KREL"
 
 echo "== Driver source ($DRIVER_REF)"

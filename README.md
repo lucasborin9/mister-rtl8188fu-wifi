@@ -9,9 +9,9 @@ maintained by others: see [Credits](#credits).
 
 | | |
 |---|---|
-| MiSTer kernel | `6.18.38` (branch `MiSTer-v6.18`) |
+| MiSTer kernel | `6.18.38-MiSTer` (branch `MiSTer-v6.18`) |
 | Driver | [kelebek333/rtl8188fu](https://github.com/kelebek333/rtl8188fu) |
-| Tested with | RTL8188FTV dongle, `0BDA:F179` |
+| Dongle | RTL8188FTV / RTL8188FU, `0BDA:F179` |
 
 ## Install
 
@@ -26,7 +26,7 @@ maintained by others: see [Credits](#credits).
 3. On the MiSTer, open the OSD, go to **Scripts** and run **install_rtl8188fu_wifi**.
 4. Reboot, plug in the dongle, then run **wifi.sh** from **Scripts** to connect.
 
-Check your kernel first with `uname -r` (SSH or F9 console). It must print `6.18.38`.
+Check your kernel first with `uname -r` (SSH or F9 console). It must print `6.18.38-MiSTer`.
 A module built for a different kernel won't load.
 
 ### What the installer does
@@ -43,7 +43,8 @@ On each boot those lines run `linux/wifi-driver/load.sh`, which:
 
 1. copies the firmware to `/lib/firmware/rtlwifi/` (the root filesystem is rebuilt at every boot)
 2. blacklists and unloads the kernel's built-in `rtl8xxxu` driver, which also claims `0BDA:F179`
-3. loads `cfg80211` and then `rtl8188fu.ko`
+3. loads `cfg80211` and then `rtl8188fu.ko`; if that fails (e.g. after a kernel update) it
+   reloads `rtl8xxxu` so the dongle still works
 
 ### Uninstall
 
@@ -75,6 +76,7 @@ Check for a newer release here, or build it yourself.
 sudo apt install -y build-essential git bc bison flex libssl-dev libelf-dev libncurses-dev curl xz-utils kmod file
 ./build-local.sh                         # default: MiSTer-v6.18 kernel, driver master
 ./build-local.sh MiSTer-v6.18 cefa9185   # specific kernel branch / driver commit
+./build-local.sh MiSTer-v6.18 master ""  # kernel without the default "-MiSTer" suffix
 ```
 
 The script works in `~/mister-wifi-build` and puts the finished files in
